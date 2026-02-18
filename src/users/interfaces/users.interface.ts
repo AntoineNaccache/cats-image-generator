@@ -1,8 +1,16 @@
 
-export interface User {
+import { UserRole } from '../../roles/user-role.enum';
 
-          userId: number,
-          username: string,
-          password: string,
-        
+export interface User {
+  id: string;
+  username: string;
+  email: string;
+  password: string;
+  firstName?: string;
+  lastName?: string;
+  isActive: boolean;
+  role: UserRole;
+  createdAt: Date;
+  updatedAt: Date;
 }
+

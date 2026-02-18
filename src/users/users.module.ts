@@ -1,12 +1,12 @@
-
 import { Module } from '@nestjs/common';
 import { UsersService } from './users.service';
-import { TypeOrmModule } from '@nestjs/typeorm';
-import { User } from './users.entity';
+import { AdminController } from './admin.controller';
+import { SupabaseModule } from '../supabase/supabase.module';
 
 @Module({
-  imports:[TypeOrmModule.forFeature([User])],
+  imports: [SupabaseModule],
   providers: [UsersService],
+  controllers: [AdminController],
   exports: [UsersService],
 })
 export class UsersModule {}

@@ -1,17 +1,16 @@
 
-import { Entity, Column, PrimaryGeneratedColumn } from 'typeorm';
+// This file is kept for reference of the User database schema
+// For database operations, the User interface (users.interface.ts) is used with Supabase JS client
 
-@Entity()
 export class User {
-  @PrimaryGeneratedColumn()
-  id: number;
-
-  @Column()
-  firstName: string;
-
-  @Column()
-  lastName: string;
-
-  @Column({ default: true })
+  id: string;
+  username: string;
+  email: string;
+  password: string;
+  firstName?: string;
+  lastName?: string;
   isActive: boolean;
+  role: string;
+  createdAt: Date;
+  updatedAt: Date;
 }

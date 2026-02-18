@@ -23,6 +23,28 @@ export class AuthController {
   signIn(@Body() signInDto: signInDto) {
     return this.authService.signIn(signInDto.username, signInDto.password);
   }
+
+  @HttpCode(HttpStatus.CREATED)
+  @Post('signup')
+  @Public()
+  async signUp(
+    @Body()
+    body: {
+      username: string;
+      email: string;
+      password: string;
+      firstName?: string;
+      lastName?: string;
+    },
+  ) {
+    return this.authService.signUp(
+      body.username,
+      body.email,
+      body.password,
+      body.firstName,
+      body.lastName,
+    );
+  }
   
   @Get('profile')
   getProfile(@Request() req) {
