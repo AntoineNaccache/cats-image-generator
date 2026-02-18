@@ -1,4 +1,5 @@
 import { Controller, Get, Patch, Param, Body, UseGuards } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import { AuthGuard } from '../auth/auth.guard';
 import { AdminGuard } from '../roles/admin.guard';
 import { UsersService } from './users.service';
@@ -7,6 +8,7 @@ import { User } from './interfaces/users.interface';
 
 @Controller('admin')
 @UseGuards(AuthGuard, AdminGuard)
+@Throttle({ short: { limit: 30, ttl: 60000 } })
 export class AdminController {
   constructor(private usersService: UsersService) {}
 

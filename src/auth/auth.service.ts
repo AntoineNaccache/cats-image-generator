@@ -18,10 +18,21 @@ export class AuthService {
       throw new UnauthorizedException('Invalid credentials');
     }
 
+    // Check if account is locked
+    const isLocked = await this.usersService.isAccountLocked(user);
+    if (isLocked) {
+      throw new UnauthorizedException('Account is locked due to too many failed login attempts. Try again in 15 minutes.');
+    }
+
     const isPasswordValid = await bcrypt.compare(pass, user.password);
     if (!isPasswordValid) {
+      // Increment failed attempts on wrong password
+      await this.usersService.incrementFailedLoginAttempts(user.id);
       throw new UnauthorizedException('Invalid credentials');
     }
+
+    // Reset failed attempts on successful login
+    await this.usersService.resetFailedLoginAttempts(user.id);
 
     if (!process.env.JWT_SECRET) {
       throw new Error('JWT_SECRET is not defined');

@@ -169,5 +169,51 @@ export class UsersService {
       return userWithoutPassword;
     });
   }
+
+  async isAccountLocked(user: User): Promise<boolean> {
+    if (!user.lockedUntil) return false;
+
+    const lockUntilTime = new Date(user.lockedUntil).getTime();
+    const nowTime = new Date().getTime();
+
+    // If lockout period has expired, unlock the account
+    if (nowTime > lockUntilTime) {
+      await this.updateUser(user.id, {
+        failedLoginAttempts: 0,
+        lockedUntil: null,
+      });
+      return false;
+    }
+
+    return true;
+  }
+
+  async incrementFailedLoginAttempts(userId: string): Promise<void> {
+    const user = await this.findById(userId);
+    if (!user) throw new NotFoundException('User not found');
+
+    const newFailedAttempts = (user.failedLoginAttempts || 0) + 1;
+    const MAX_ATTEMPTS = 5;
+    const LOCKOUT_DURATION_MS = 15 * 60 * 1000; // 15 minutes
+
+    let updateData: Partial<User> = {
+      failedLoginAttempts: newFailedAttempts,
+    };
+
+    // Lock account after max attempts
+    if (newFailedAttempts >= MAX_ATTEMPTS) {
+      const lockUntil = new Date(Date.now() + LOCKOUT_DURATION_MS);
+      updateData.lockedUntil = lockUntil;
+    }
+
+    await this.updateUser(userId, updateData);
+  }
+
+  async resetFailedLoginAttempts(userId: string): Promise<void> {
+    await this.updateUser(userId, {
+      failedLoginAttempts: 0,
+      lockedUntil: null,
+    });
+  }
 }
 

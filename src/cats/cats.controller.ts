@@ -1,5 +1,6 @@
 
 import { Controller, Get, Query, Post, Body, Put, Param, Delete,HttpException,HttpStatus,Header,StreamableFile,UsePipes, UseGuards } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import  { UpdateCatDto, ListAllEntities,CreateCatWithImageDto} from './dto/create-cat.dto';
 import type { CreateCatDto } from './dto/create-cat.dto';
 import { CatsService } from './cats.service';
@@ -33,6 +34,7 @@ async create(
 
 @Post('generate')
 @UseGuards(AuthGuard, AdminGuard)
+@Throttle({ short: { limit: 5, ttl: 60000 } })
 @Header('Content-Type', 'image/png')
 async generateCatImage(
   @Body() createCatDto:CreateCatDto,
@@ -57,12 +59,14 @@ async generateCatImage(
 
   @Put(':id')
   @UseGuards(AuthGuard, AdminGuard)
+  @Throttle({ short: { limit: 5, ttl: 60000 } })
   update(@Param('id') id: string, @Body() updateCatDto: UpdateCatDto) {
     return `This action updates a #${id} cat`;
   }
 
   @Delete(':id')
   @UseGuards(AuthGuard, AdminGuard)
+  @Throttle({ short: { limit: 5, ttl: 60000 } })
   remove(@Param('id') id: string) {
     return `This action removes a #${id} cat`;
   }

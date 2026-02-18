@@ -10,6 +10,8 @@ export interface User {
   lastName?: string;
   isActive: boolean;
   role: UserRole;
+  failedLoginAttempts: number;
+  lockedUntil: Date | null | undefined;
   createdAt: Date;
   updatedAt: Date;
 }

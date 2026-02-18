@@ -8,6 +8,7 @@ import {
   Request,
   UseGuards
 } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import { AuthGuard } from './auth.guard';
 import { AuthService } from './auth.service';
 import type { signInDto } from './dto/sign-in-dto';
@@ -20,6 +21,7 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   @Post('login')
   @Public()
+  @Throttle({ short: { limit: 3, ttl: 60000 } })
   signIn(@Body() signInDto: signInDto) {
     return this.authService.signIn(signInDto.username, signInDto.password);
   }
@@ -27,6 +29,7 @@ export class AuthController {
   @HttpCode(HttpStatus.CREATED)
   @Post('signup')
   @Public()
+  @Throttle({ short: { limit: 3, ttl: 60000 } })
   async signUp(
     @Body()
     body: {
