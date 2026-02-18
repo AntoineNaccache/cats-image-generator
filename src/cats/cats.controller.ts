@@ -7,6 +7,7 @@ import { Cat,Cat_with_image } from './interfaces/cat.interface';
 import { CatsImagesGenerator } from './cats-image-generator.service';
 import { ValidationPipe } from '@nestjs/common';
 import { AuthGuard } from 'src/auth/auth.guard';
+import { AdminGuard } from 'src/roles/admin.guard';
 
 
 @Controller('cats')
@@ -31,7 +32,7 @@ async create(
   }
 
 @Post('generate')
-
+@UseGuards(AuthGuard, AdminGuard)
 @Header('Content-Type', 'image/png')
 async generateCatImage(
   @Body() createCatDto:CreateCatDto,
@@ -55,13 +56,13 @@ async generateCatImage(
   }
 
   @Put(':id')
-  
+  @UseGuards(AuthGuard, AdminGuard)
   update(@Param('id') id: string, @Body() updateCatDto: UpdateCatDto) {
     return `This action updates a #${id} cat`;
   }
 
   @Delete(':id')
-  
+  @UseGuards(AuthGuard, AdminGuard)
   remove(@Param('id') id: string) {
     return `This action removes a #${id} cat`;
   }
