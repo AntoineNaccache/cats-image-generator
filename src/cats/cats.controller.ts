@@ -7,8 +7,8 @@ import { CatsService } from './cats.service';
 import { Cat,Cat_with_image } from './interfaces/cat.interface';
 import { CatsImagesGenerator } from './cats-image-generator.service';
 import { ValidationPipe } from '@nestjs/common';
-import { AuthGuard } from 'src/auth/auth.guard';
-import { AdminGuard } from 'src/roles/admin.guard';
+import { AuthGuard } from '../auth/auth.guard';
+import { AdminGuard } from '../roles/admin.guard';
 
 
 @Controller('cats')
