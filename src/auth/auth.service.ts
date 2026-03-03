@@ -3,7 +3,7 @@ import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { UsersService } from '../users/users.service';
 import { jwtpayload } from './interfaces/jwt-payload.interface';
 import { JwtService } from '@nestjs/jwt';
-import * as bcrypt from 'bcrypt-ts';
+import * as bcrypt from 'bcryptjs';
 
 @Injectable()
 export class AuthService {

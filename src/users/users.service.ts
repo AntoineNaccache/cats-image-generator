@@ -1,5 +1,5 @@
 import { Injectable, ConflictException, NotFoundException } from '@nestjs/common';
-import * as bcrypt from 'bcrypt-ts';
+import * as bcrypt from 'bcryptjs';
 import { User } from './interfaces/users.interface';
 import { UserRole } from '../roles/user-role.enum';
 import { SupabaseService } from '../supabase/supabase.service';
