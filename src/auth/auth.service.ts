@@ -38,7 +38,7 @@ export class AuthService {
       throw new Error('JWT_SECRET is not defined');
     }
 
-    const payload = { sub: user.id, username: user.username };
+    const payload = { sub: user.id, username: user.username, role: user.role };
     return {
       JsonWebToken: await this.jwtService.signAsync(payload),
     };
@@ -63,7 +63,7 @@ export class AuthService {
       throw new Error('JWT_SECRET is not defined');
     }
 
-    const payload = { sub: newUser.id, username: newUser.username };
+    const payload = { sub: newUser.id, username: newUser.username, role: newUser.role };
     return {
       JsonWebToken: await this.jwtService.signAsync(payload),
     };

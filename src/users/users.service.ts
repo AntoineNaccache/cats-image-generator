@@ -171,16 +171,16 @@ export class UsersService {
   }
 
   async isAccountLocked(user: User): Promise<boolean> {
-    if (!user.lockedUntil) return false;
+    if (!user.locked_until) return false;
 
-    const lockUntilTime = new Date(user.lockedUntil).getTime();
+    const lockUntilTime = new Date(user.locked_until).getTime();
     const nowTime = new Date().getTime();
 
     // If lockout period has expired, unlock the account
     if (nowTime > lockUntilTime) {
       await this.updateUser(user.id, {
-        failedLoginAttempts: 0,
-        lockedUntil: null,
+        failed_login_attempts: 0,
+        locked_until: null,
       });
       return false;
     }
@@ -192,18 +192,18 @@ export class UsersService {
     const user = await this.findById(userId);
     if (!user) throw new NotFoundException('User not found');
 
-    const newFailedAttempts = (user.failedLoginAttempts || 0) + 1;
+    const newFailedAttempts = (user.failed_login_attempts || 0) + 1;
     const MAX_ATTEMPTS = 5;
     const LOCKOUT_DURATION_MS = 15 * 60 * 1000; // 15 minutes
 
     let updateData: Partial<User> = {
-      failedLoginAttempts: newFailedAttempts,
+      failed_login_attempts: newFailedAttempts,
     };
 
     // Lock account after max attempts
     if (newFailedAttempts >= MAX_ATTEMPTS) {
       const lockUntil = new Date(Date.now() + LOCKOUT_DURATION_MS);
-      updateData.lockedUntil = lockUntil;
+      updateData.locked_until = lockUntil;
     }
 
     await this.updateUser(userId, updateData);
@@ -211,8 +211,8 @@ export class UsersService {
 
   async resetFailedLoginAttempts(userId: string): Promise<void> {
     await this.updateUser(userId, {
-      failedLoginAttempts: 0,
-      lockedUntil: null,
+      failed_login_attempts: 0,
+      locked_until: null,
     });
   }
 }

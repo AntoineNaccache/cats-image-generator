@@ -6,13 +6,13 @@ export interface User {
   username: string;
   email: string;
   password: string;
-  firstName?: string;
-  lastName?: string;
-  isActive: boolean;
+  first_name?: string;
+  last_name?: string;
+  is_active: boolean;
   role: UserRole;
-  failedLoginAttempts: number;
-  lockedUntil: Date | null | undefined;
-  createdAt: Date;
-  updatedAt: Date;
+  failed_login_attempts: number;
+  locked_until: Date | null | undefined;
+  created_at: Date;
+  updated_at: Date;
 }
 

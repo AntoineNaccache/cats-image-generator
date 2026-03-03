@@ -27,9 +27,8 @@ async create(
     return this.catsService.findAll();
   }
   @Get("processed")
-  
   async findAll_processed(): Promise<Cat[]> {
-    return this.catsService.findAll();
+    return this.catsService.findAll_processed();
   }
 
 @Post('generate')
