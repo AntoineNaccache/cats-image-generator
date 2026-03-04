@@ -9,6 +9,7 @@ import { CatsImagesGenerator } from './cats-image-generator.service';
 import { ValidationPipe } from '@nestjs/common';
 import { AuthGuard } from '../auth/auth.guard';
 import { AdminGuard } from '../roles/admin.guard';
+import { Public } from '../common/decorators/public.decorators';
 
 
 @Controller('cats')
@@ -22,7 +23,7 @@ async create(
   this.catsService.create(createCatDto);
 }
   @Get()
-  
+  @Public()
   async findAll(): Promise<Cat[]> {
     return this.catsService.findAll();
   }
