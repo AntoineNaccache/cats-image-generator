@@ -30,7 +30,9 @@ import { ThrottlerGuard } from '@nestjs/throttler';
       },
     ]),
   ],
+  controllers: [AppController],
   providers: [
+    AppService,
     {
       provide: APP_GUARD,
       useClass: ThrottlerGuard,

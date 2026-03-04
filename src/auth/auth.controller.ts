@@ -12,7 +12,7 @@ import { Throttle } from '@nestjs/throttler';
 import { AuthGuard } from './auth.guard';
 import { AuthService } from './auth.service';
 import type { signInDto } from './dto/sign-in-dto';
-import { Public } from 'src/common/decorators/public.decorators';
+import { Public } from '../common/decorators/public.decorators';
 
 @Controller('auth')
 export class AuthController {
