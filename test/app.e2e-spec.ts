@@ -1,25 +1,204 @@
+// Set env before AppModule is imported so JwtModule picks up the secret
+process.env.JWT_SECRET = 'test-secret-e2e';
+
 import { Test, TestingModule } from '@nestjs/testing';
-import { INestApplication } from '@nestjs/common';
+import { INestApplication, ValidationPipe } from '@nestjs/common';
 import request from 'supertest';
-import { App } from 'supertest/types';
-import { AppModule } from './../src/app.module';
+import * as jwt from 'jsonwebtoken';
+import { ThrottlerGuard } from '@nestjs/throttler';
+import { AppModule } from '../src/app.module';
+import { SupabaseService } from '../src/supabase/supabase.service';
+import { CatsImagesGenerator } from '../src/cats/cats-image-generator.service';
 
-describe('AppController (e2e)', () => {
-  let app: INestApplication<App>;
+const TEST_JWT_SECRET = 'test-secret-e2e';
 
-  beforeEach(async () => {
+// ---------------------------------------------------------------------------
+// Supabase mock — chainable query builder that resolves to test data
+// ---------------------------------------------------------------------------
+function buildQueryBuilder() {
+  const qb: any = {};
+  ['select', 'insert', 'update', 'delete', 'eq', 'is', 'not'].forEach((m) => {
+    qb[m] = jest.fn().mockReturnValue(qb);
+  });
+  qb.single = jest
+    .fn()
+    .mockResolvedValue({ data: { id: '1', name: 'Whiskers', age: 3, breed: 'Siamese' }, error: null });
+  // Makes `await supabase.from(...).select(...)...` resolve (non-.single() chains)
+  qb.then = (resolve: any, reject: any) =>
+    Promise.resolve({
+      data: [{ id: '1', name: 'Whiskers', age: 3, breed: 'Siamese', image_path: null }],
+      error: null,
+    }).then(resolve, reject);
+  return qb;
+}
+
+const mockSupabaseService = {
+  getClient: () => ({
+    from: () => buildQueryBuilder(),
+    storage: {
+      from: () => ({
+        upload: jest.fn().mockResolvedValue({ error: null }),
+        getPublicUrl: jest
+          .fn()
+          .mockReturnValue({ data: { publicUrl: 'http://test.url/img.png' } }),
+      }),
+    },
+  }),
+};
+
+// ---------------------------------------------------------------------------
+// CatsImagesGenerator mock — skip the Mistral API call
+// ---------------------------------------------------------------------------
+const mockImageGenerator = {
+  generate_image: jest.fn().mockResolvedValue(Buffer.from('fake-image-data')),
+  filename: 'http://test.url/img.png',
+};
+
+// ---------------------------------------------------------------------------
+// JWT helpers
+// ---------------------------------------------------------------------------
+function makeToken(role: 'user' | 'admin') {
+  return jwt.sign(
+    { sub: 'test-id', username: `test-${role}`, role },
+    TEST_JWT_SECRET,
+    { expiresIn: '1h' },
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Test suite
+// ---------------------------------------------------------------------------
+describe('Access Control (e2e)', () => {
+  let app: INestApplication;
+  const userToken = makeToken('user');
+  const adminToken = makeToken('admin');
+
+  beforeAll(async () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
-    }).compile();
+    })
+      .overrideProvider(SupabaseService)
+      .useValue(mockSupabaseService)
+      .overrideProvider(CatsImagesGenerator)
+      .useValue(mockImageGenerator)
+      .overrideGuard(ThrottlerGuard)
+      .useValue({ canActivate: () => true })
+      .compile();
 
     app = moduleFixture.createNestApplication();
+    app.useGlobalPipes(new ValidationPipe());
     await app.init();
   });
 
-  it('/ (GET)', () => {
-    return request(app.getHttpServer())
-      .get('/')
-      .expect(200)
-      .expect('Hello World!');
+  afterAll(async () => {
+    await app.close();
+  });
+
+  // -------------------------------------------------------------------------
+  describe('Public routes', () => {
+    it('GET / → 200', () => {
+      return request(app.getHttpServer()).get('/').expect(200);
+    });
+
+    it('GET /cats → 200 without a token', () => {
+      return request(app.getHttpServer()).get('/cats').expect(200);
+    });
+  });
+
+  // -------------------------------------------------------------------------
+  describe('Protected routes — no token', () => {
+    it('GET /cats/processed → 401', () => {
+      return request(app.getHttpServer()).get('/cats/processed').expect(401);
+    });
+
+    it('POST /cats → 401', () => {
+      return request(app.getHttpServer()).post('/cats').expect(401);
+    });
+
+    it('POST /cats/generate → 401', () => {
+      return request(app.getHttpServer()).post('/cats/generate').expect(401);
+    });
+
+    it('GET /auth/profile → 401', () => {
+      return request(app.getHttpServer()).get('/auth/profile').expect(401);
+    });
+  });
+
+  // -------------------------------------------------------------------------
+  describe('Protected routes — regular user token', () => {
+    it('GET /cats/processed → 200', () => {
+      return request(app.getHttpServer())
+        .get('/cats/processed')
+        .set('Authorization', `Bearer ${userToken}`)
+        .expect(200);
+    });
+
+    it('POST /cats → 201 with valid body', () => {
+      return request(app.getHttpServer())
+        .post('/cats')
+        .set('Authorization', `Bearer ${userToken}`)
+        .send({ name: 'Mittens', age: 2, breed: 'Tabby' })
+        .expect(201);
+    });
+
+    it('POST /cats/generate → 403 (admin only)', () => {
+      return request(app.getHttpServer())
+        .post('/cats/generate')
+        .set('Authorization', `Bearer ${userToken}`)
+        .send({ name: 'Mittens', age: 2, breed: 'Tabby' })
+        .expect(403);
+    });
+
+    it('GET /auth/profile → 200 and returns user payload', () => {
+      return request(app.getHttpServer())
+        .get('/auth/profile')
+        .set('Authorization', `Bearer ${userToken}`)
+        .expect(200)
+        .expect((res) => {
+          expect(res.body.role).toBe('user');
+          expect(res.body.username).toBe('test-user');
+        });
+    });
+  });
+
+  // -------------------------------------------------------------------------
+  describe('Admin-only routes — admin token', () => {
+    it('POST /cats/generate → 200', () => {
+      return request(app.getHttpServer())
+        .post('/cats/generate')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ name: 'Mittens', age: 2, breed: 'Tabby' })
+        .expect(200);
+    });
+  });
+
+  // -------------------------------------------------------------------------
+  describe('Invalid tokens', () => {
+    it('malformed token → 401', () => {
+      return request(app.getHttpServer())
+        .get('/cats/processed')
+        .set('Authorization', 'Bearer not-a-valid-jwt')
+        .expect(401);
+    });
+
+    it('token signed with wrong secret → 401', () => {
+      const badToken = jwt.sign({ sub: 'id', role: 'admin' }, 'wrong-secret');
+      return request(app.getHttpServer())
+        .get('/cats/processed')
+        .set('Authorization', `Bearer ${badToken}`)
+        .expect(401);
+    });
+
+    it('expired token → 401', () => {
+      const expiredToken = jwt.sign(
+        { sub: 'id', role: 'user' },
+        TEST_JWT_SECRET,
+        { expiresIn: '-1s' },
+      );
+      return request(app.getHttpServer())
+        .get('/cats/processed')
+        .set('Authorization', `Bearer ${expiredToken}`)
+        .expect(401);
+    });
   });
 });
