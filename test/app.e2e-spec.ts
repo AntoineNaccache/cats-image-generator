@@ -87,6 +87,7 @@ describe('Access Control (e2e)', () => {
 
     app = moduleFixture.createNestApplication();
     app.useGlobalPipes(new ValidationPipe());
+    app.useLogger(false);
     await app.init();
   });
 
@@ -163,12 +164,12 @@ describe('Access Control (e2e)', () => {
 
   // -------------------------------------------------------------------------
   describe('Admin-only routes — admin token', () => {
-    it('POST /cats/generate → 200', () => {
+    it('POST /cats/generate → 201', () => {
       return request(app.getHttpServer())
         .post('/cats/generate')
         .set('Authorization', `Bearer ${adminToken}`)
         .send({ name: 'Mittens', age: 2, breed: 'Tabby' })
-        .expect(200);
+        .expect(201);
     });
   });
 
