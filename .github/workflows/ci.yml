@@ -43,10 +43,11 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Wait for Vercel deployment to be live
+        timeout-minutes: 1
         run: |
           echo "Waiting for ${{ secrets.VERCEL_DEPLOYMENT_URL }} to be ready..."
           for i in $(seq 1 20); do
-            STATUS=$(curl -s -o /dev/null -w "%{http_code}" "${{ secrets.VERCEL_DEPLOYMENT_URL }}/")
+            STATUS=$(curl -s -o /dev/null -w "%{http_code}" -L "${{ secrets.VERCEL_DEPLOYMENT_URL }}/")
             if [ "$STATUS" = "200" ]; then
               echo "Deployment is live (attempt $i)"
               exit 0
