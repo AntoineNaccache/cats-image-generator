@@ -40,9 +40,17 @@ check "GET /cats/processed (no token)" "401" "$STATUS"
 STATUS=$(curl -s -o /dev/null -w "%{http_code}" -L "$BASE_URL/auth/profile")
 check "GET /auth/profile (no token)" "401" "$STATUS"
 
-# 5. Admin route — no token must return 401
-STATUS=$(curl -s -o /dev/null -w "%{http_code}" -L -X POST "$BASE_URL/cats/generate")
-check "POST /cats/generate (no token)" "401" "$STATUS"
+# 5. Renaissance generate — no token must return 401
+STATUS=$(curl -s -o /dev/null -w "%{http_code}" -L -X POST "$BASE_URL/cats/generate/renaissance")
+check "POST /cats/generate/renaissance (no token)" "401" "$STATUS"
+
+# 6. Fruit generate — no token must return 401
+STATUS=$(curl -s -o /dev/null -w "%{http_code}" -L -X POST "$BASE_URL/cats/generate/fruit")
+check "POST /cats/generate/fruit (no token)" "401" "$STATUS"
+
+# 7. Name a cat — no token must return 401
+STATUS=$(curl -s -o /dev/null -w "%{http_code}" -L -X PATCH "$BASE_URL/cats/some-id")
+check "PATCH /cats/:id (no token)" "401" "$STATUS"
 
 echo "-----------------------------------"
 echo "Results: $PASS passed, $FAIL failed"

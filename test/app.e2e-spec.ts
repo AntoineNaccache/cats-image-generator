@@ -134,6 +134,14 @@ describe('Access Control (e2e)', () => {
       return request(app.getHttpServer()).post('/cats/generate/renaissance').expect(401);
     });
 
+    it('POST /cats/generate/fruit → 401', () => {
+      return request(app.getHttpServer()).post('/cats/generate/fruit').expect(401);
+    });
+
+    it('PATCH /cats/:id → 401', () => {
+      return request(app.getHttpServer()).patch('/cats/cat-uuid-1').send({ name: 'Whiskers' }).expect(401);
+    });
+
     it('GET /auth/profile → 401', () => {
       return request(app.getHttpServer()).get('/auth/profile').expect(401);
     });
@@ -169,11 +177,27 @@ describe('Access Control (e2e)', () => {
         });
     });
 
+    it('POST /cats/generate/fruit → 403 for regular user', () => {
+      return request(app.getHttpServer())
+        .post('/cats/generate/fruit')
+        .set('Authorization', `Bearer ${userToken}`)
+        .send({ name: 'Mittens', age: 2, breed: 'Tabby' })
+        .expect(403);
+    });
+
     it('PATCH /cats/:id → 200 names the cat (owner)', () => {
       return request(app.getHttpServer())
         .patch('/cats/cat-uuid-1')
         .set('Authorization', `Bearer ${userToken}`)
         .send({ name: 'Whiskers' })
+        .expect(200);
+    });
+
+    it('PATCH /cats/:id with empty name → 200 (server auto-names the cat)', () => {
+      return request(app.getHttpServer())
+        .patch('/cats/cat-uuid-1')
+        .set('Authorization', `Bearer ${userToken}`)
+        .send({ name: '' })
         .expect(200);
     });
 
