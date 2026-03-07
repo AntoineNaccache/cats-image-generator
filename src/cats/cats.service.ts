@@ -42,7 +42,8 @@ export class CatsService {
       .getClient()
       .from('cats')
       .select('*')
-      .is('image_path', null);
+      .not('image_path', 'is', null)
+      .order('created_at', { ascending: false });
 
     if (error) {
       throw new Error(`Failed to fetch cats: ${error.message}`);

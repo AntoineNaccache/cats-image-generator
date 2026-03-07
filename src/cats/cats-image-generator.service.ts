@@ -16,18 +16,18 @@ export class CatsImagesGenerator {
 
   constructor(private supabaseService: SupabaseService) {}
 
-  async create_agent() {
+  async create_agent(cat?: { name: string; age: number; breed: string }) {
     this.agent = await this.client.beta.agents.create({
       model: this.agent_config.model,
       name: this.agent_config.agent_name,
       description: this.agent_config.description,
-      instructions: this.agent_config.generate_agent_system_prompt(),
+      instructions: this.agent_config.generate_agent_system_prompt(cat),
       tools: this.agent_config.tools,
     });
   }
 
-  async generate_image(): Promise<Buffer> {
-    await this.create_agent();
+  async generate_image(cat?: { name: string; age: number; breed: string }): Promise<Buffer> {
+    await this.create_agent(cat);
     if (!this.agent) throw new Error('Failed to create agent');
 
     const conversation = await this.client.beta.conversations.start({

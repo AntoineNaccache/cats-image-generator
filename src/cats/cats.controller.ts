@@ -38,9 +38,9 @@ async create(
 @Header('Content-Type', 'image/png')
 async generateCatImage(
   @Body() createCatDto:CreateCatDto,
-): Promise<StreamableFile> 
+): Promise<StreamableFile>
 {
-    const buffer = await this.imageGeneratorService.generate_image();
+    const buffer = await this.imageGeneratorService.generate_image(createCatDto);
     const catWithImage = Object.assign(new CreateCatWithImageDto(), {
     ...createCatDto,
     image_path: this.imageGeneratorService.filename,

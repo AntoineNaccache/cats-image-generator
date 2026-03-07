@@ -21,9 +21,12 @@ export class AgentConfig{
         return array[Math.floor(Math.random() * array.length)];    
     }
     
-    public generate_agent_system_prompt(){
+    public generate_agent_system_prompt(cat?: { name: string; age: number; breed: string }){
         const fruit = this.randomElement(this.fruitlist);
         this.#chosen_fruit=fruit
+        if (cat) {
+          return `Your role is to generate cute fruit themed cat images. Generate an image of a ${cat.breed} cat named ${cat.name} (${cat.age} years old) dressed as ${fruit}`;
+        }
         return `Your role is to generate cute fruit themed cat images. Generate an image of a cat dressed as ${fruit}`;
 
     }
