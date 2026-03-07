@@ -1,47 +1,51 @@
 
-import { Controller, Get, Query, Post, Body, Put, Param, Delete, HttpException, HttpStatus, Header, StreamableFile, UsePipes, UseGuards, Req } from '@nestjs/common';
+import {
+  Controller, Get, Post, Patch, Put, Delete,
+  Body, Param, Req,
+  HttpException, HttpStatus,
+  Header, StreamableFile,
+  UseGuards, ValidationPipe,
+} from '@nestjs/common';
 import { Request } from 'express';
 import { Throttle } from '@nestjs/throttler';
-import  { UpdateCatDto, ListAllEntities,CreateCatWithImageDto} from './dto/create-cat.dto';
-import type { CreateCatDto } from './dto/create-cat.dto';
+import { CreateCatDto, CreateCatWithImageDto, UpdateCatDto, UpdateCatNameDto } from './dto/create-cat.dto';
 import { CatsService } from './cats.service';
-import { Cat,Cat_with_image } from './interfaces/cat.interface';
+import { Cat } from './interfaces/cat.interface';
 import { CatsImagesGenerator } from './cats-image-generator.service';
-import { ValidationPipe } from '@nestjs/common';
 import { AuthGuard } from '../auth/auth.guard';
 import { AdminGuard } from '../roles/admin.guard';
 import { Public } from '../common/decorators/public.decorators';
 
-
 @Controller('cats')
 export class CatsController {
-  constructor(private catsService:CatsService,private imageGeneratorService:CatsImagesGenerator){}
+  constructor(private catsService: CatsService, private imageGeneratorService: CatsImagesGenerator) {}
+
   @Post()
-  
-async create(
-  @Body(new ValidationPipe()) createCatDto: CreateCatDto,
-) {
-  this.catsService.create(createCatDto);
-}
+  async create(@Body(new ValidationPipe()) createCatDto: CreateCatDto) {
+    this.catsService.create(createCatDto);
+  }
+
   @Get()
   @Public()
   async findAll(): Promise<Cat[]> {
     return this.catsService.findAll();
   }
-  @Get("processed")
+
+  @Get('processed')
   async findAll_processed(): Promise<Cat[]> {
     return this.catsService.findAll_processed();
   }
 
-@Post('generate')
-@UseGuards(AuthGuard)
-@Throttle({ short: { limit: 5, ttl: 60000 } })
-@Header('Content-Type', 'image/png')
-async generateCatImage(
-  @Body() createCatDto: CreateCatDto,
-  @Req() req: Request & { user: { sub: string; role: string } },
-): Promise<StreamableFile>
-{
+  // -----------------------------------------------------------------------
+  // Renaissance portrait — main generation flow
+  // Any authenticated user, 1/day limit for non-admins
+  // -----------------------------------------------------------------------
+  @Post('generate/renaissance')
+  @UseGuards(AuthGuard)
+  @Throttle({ short: { limit: 5, ttl: 60000 } })
+  async generateRenaissancePortrait(
+    @Req() req: Request & { user: { sub: string; role: string } },
+  ) {
     const { sub: userId, role } = req.user;
 
     if (role !== 'admin') {
@@ -54,20 +58,64 @@ async generateCatImage(
       }
     }
 
-    const buffer = await this.imageGeneratorService.generate_image(createCatDto);
-    const catWithImage = Object.assign(new CreateCatWithImageDto(), {
-      ...createCatDto,
-      image_path: this.imageGeneratorService.filename,
+    const { publicUrl, breed, age, painting } = await this.imageGeneratorService.generate_renaissance_portrait();
+    const cat = await this.catsService.create_with_image({
+      name: null,
+      age,
+      breed,
+      image_path: publicUrl,
       user_id: userId,
+      painting_title: painting.title,
+      painting_artist: painting.artist,
     });
-    this.catsService.create_with_image(catWithImage);
+
+    return { catId: cat.id, imageUrl: publicUrl, breed, age };
+  }
+
+  // -----------------------------------------------------------------------
+  // Name a generated cat (owner or admin only)
+  // -----------------------------------------------------------------------
+  @Patch(':id')
+  @UseGuards(AuthGuard)
+  async nameCat(
+    @Param('id') id: string,
+    @Body(new ValidationPipe()) dto: UpdateCatNameDto,
+    @Req() req: Request & { user: { sub: string; role: string } },
+  ) {
+    const cat = await this.catsService.findOne(id);
+    if (!cat) throw new HttpException('Cat not found', HttpStatus.NOT_FOUND);
+    if (cat.user_id !== req.user.sub && req.user.role !== 'admin') {
+      throw new HttpException('Forbidden', HttpStatus.FORBIDDEN);
+    }
+    const nameToUse = dto.name.trim() ||
+      this.imageGeneratorService.renaissance_config.generateAutoName(cat.painting_artist);
+    return this.catsService.updateName(id, nameToUse);
+  }
+
+  // -----------------------------------------------------------------------
+  // Fruit cat generation — admin only, additional feature
+  // -----------------------------------------------------------------------
+  @Post('generate/fruit')
+  @UseGuards(AuthGuard, AdminGuard)
+  @Throttle({ short: { limit: 5, ttl: 60000 } })
+  @Header('Content-Type', 'image/png')
+  async generateFruitCat(
+    @Body(new ValidationPipe()) createCatDto: CreateCatDto,
+    @Req() req: Request & { user: { sub: string; role: string } },
+  ): Promise<StreamableFile> {
+    const { buffer } = await this.imageGeneratorService.generate_image(createCatDto);
+    await this.catsService.create_with_image({
+      name: createCatDto.name,
+      age: createCatDto.age,
+      breed: createCatDto.breed,
+      image_path: this.imageGeneratorService.filename!,
+      user_id: req.user.sub,
+    });
     return new StreamableFile(buffer);
-}
+  }
 
-
-
+  // -----------------------------------------------------------------------
   @Get(':id')
-  
   findOne(@Param('id') id: string) {
     return `This action returns a #${id} cat`;
   }

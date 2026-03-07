@@ -1,5 +1,5 @@
 
-import { IsString, IsInt } from 'class-validator';
+import { IsString, IsInt, IsNotEmpty } from 'class-validator';
 
 export class CreateCatDto {
   @IsString()
@@ -36,6 +36,11 @@ export class ListAllEntities {
 }
 
 export class UpdateCatDto{
-  
+
+}
+
+export class UpdateCatNameDto {
+  @IsString()
+  name: string;
 }
 

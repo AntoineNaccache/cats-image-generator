@@ -22,7 +22,7 @@ function buildQueryBuilder(countOverride = 0) {
   });
   qb.single = jest
     .fn()
-    .mockResolvedValue({ data: { id: '1', name: 'Whiskers', age: 3, breed: 'Siamese' }, error: null });
+    .mockResolvedValue({ data: { id: 'cat-uuid-1', name: null, age: 5, breed: 'Persian', image_path: 'http://test.url/renaissance.png', user_id: 'test-id' }, error: null });
   // Makes `await supabase.from(...).select(...)...` resolve (non-.single() chains)
   // count is returned for countTodayByUser(); data is used by findAll() etc.
   qb.then = (resolve: any, reject: any) =>
@@ -56,7 +56,15 @@ const mockSupabaseService = buildSupabaseMock(0);
 // CatsImagesGenerator mock — skip the Mistral API call
 // ---------------------------------------------------------------------------
 const mockImageGenerator = {
-  generate_image: jest.fn().mockResolvedValue(Buffer.from('fake-image-data')),
+  generate_image: jest.fn().mockResolvedValue({ buffer: Buffer.from('fake-image-data'), publicUrl: 'http://test.url/img.png' }),
+  generate_renaissance_portrait: jest.fn().mockResolvedValue({
+    buffer: Buffer.from('fake-renaissance-data'),
+    publicUrl: 'http://test.url/renaissance.png',
+    breed: 'Persian',
+    age: 5,
+    painting: { title: 'Portrait of a Nobleman', artist: 'Raphael Sanzio', date: '1505', imageUrl: undefined },
+  }),
+  renaissance_config: { generateAutoName: jest.fn().mockReturnValue('Biscuit de Sanzio') },
   filename: 'http://test.url/img.png',
 };
 
@@ -122,8 +130,8 @@ describe('Access Control (e2e)', () => {
       return request(app.getHttpServer()).post('/cats').expect(401);
     });
 
-    it('POST /cats/generate → 401', () => {
-      return request(app.getHttpServer()).post('/cats/generate').expect(401);
+    it('POST /cats/generate/renaissance → 401', () => {
+      return request(app.getHttpServer()).post('/cats/generate/renaissance').expect(401);
     });
 
     it('GET /auth/profile → 401', () => {
@@ -148,12 +156,25 @@ describe('Access Control (e2e)', () => {
         .expect(201);
     });
 
-    it('POST /cats/generate → 201 (first generation of the day)', () => {
+    it('POST /cats/generate/renaissance → 201 and returns catId + imageUrl', () => {
       return request(app.getHttpServer())
-        .post('/cats/generate')
+        .post('/cats/generate/renaissance')
         .set('Authorization', `Bearer ${userToken}`)
-        .send({ name: 'Mittens', age: 2, breed: 'Tabby' })
-        .expect(201);
+        .expect(201)
+        .expect((res) => {
+          expect(res.body.catId).toBeDefined();
+          expect(res.body.imageUrl).toBeDefined();
+          expect(res.body.breed).toBeDefined();
+          expect(res.body.age).toBeDefined();
+        });
+    });
+
+    it('PATCH /cats/:id → 200 names the cat (owner)', () => {
+      return request(app.getHttpServer())
+        .patch('/cats/cat-uuid-1')
+        .set('Authorization', `Bearer ${userToken}`)
+        .send({ name: 'Whiskers' })
+        .expect(200);
     });
 
     it('GET /auth/profile → 200 and returns user payload', () => {
@@ -170,9 +191,16 @@ describe('Access Control (e2e)', () => {
 
   // -------------------------------------------------------------------------
   describe('Admin routes — admin token', () => {
-    it('POST /cats/generate → 201', () => {
+    it('POST /cats/generate/renaissance → 201', () => {
       return request(app.getHttpServer())
-        .post('/cats/generate')
+        .post('/cats/generate/renaissance')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .expect(201);
+    });
+
+    it('POST /cats/generate/fruit → 201 with name/age/breed body', () => {
+      return request(app.getHttpServer())
+        .post('/cats/generate/fruit')
         .set('Authorization', `Bearer ${adminToken}`)
         .send({ name: 'Mittens', age: 2, breed: 'Tabby' })
         .expect(201);
@@ -206,19 +234,17 @@ describe('Access Control (e2e)', () => {
       await limitApp.close();
     });
 
-    it('POST /cats/generate → 429 when user already generated today', () => {
+    it('POST /cats/generate/renaissance → 429 when user already generated today', () => {
       return request(limitApp.getHttpServer())
-        .post('/cats/generate')
+        .post('/cats/generate/renaissance')
         .set('Authorization', `Bearer ${userToken}`)
-        .send({ name: 'Mittens', age: 2, breed: 'Tabby' })
         .expect(429);
     });
 
-    it('POST /cats/generate → 201 for admin even when daily count ≥ 1', () => {
+    it('POST /cats/generate/renaissance → 201 for admin even when daily count ≥ 1', () => {
       return request(limitApp.getHttpServer())
-        .post('/cats/generate')
+        .post('/cats/generate/renaissance')
         .set('Authorization', `Bearer ${adminToken}`)
-        .send({ name: 'Mittens', age: 2, breed: 'Tabby' })
         .expect(201);
     });
   });

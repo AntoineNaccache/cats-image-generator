@@ -22,7 +22,15 @@ export class CatsService {
     return data as Cat;
   }
 
-  async create_with_image(cat: Pick<Cat_with_image, 'name' | 'age' | 'breed' | 'image_path'> & { user_id: string }): Promise<Cat_with_image> {
+  async create_with_image(cat: {
+    name?: string | null;
+    age: number;
+    breed: string;
+    image_path: string;
+    user_id: string;
+    painting_title?: string | null;
+    painting_artist?: string | null;
+  }): Promise<Cat> {
     const { data, error } = await this.supabaseService
       .getClient()
       .from('cats')
@@ -34,7 +42,35 @@ export class CatsService {
       throw new Error(`Failed to create cat with image: ${error?.message}`);
     }
 
-    return data as Cat_with_image;
+    return data as Cat;
+  }
+
+  async findOne(id: string): Promise<Cat | null> {
+    const { data, error } = await this.supabaseService
+      .getClient()
+      .from('cats')
+      .select('*')
+      .eq('id', id)
+      .single();
+
+    if (error) return null;
+    return data as Cat;
+  }
+
+  async updateName(id: string, name: string): Promise<Cat> {
+    const { data, error } = await this.supabaseService
+      .getClient()
+      .from('cats')
+      .update({ name })
+      .eq('id', id)
+      .select()
+      .single();
+
+    if (error || !data) {
+      throw new Error(`Failed to update cat name: ${error?.message}`);
+    }
+
+    return data as Cat;
   }
 
   async countTodayByUser(userId: string): Promise<number> {
@@ -58,6 +94,7 @@ export class CatsService {
       .from('cats')
       .select('*')
       .not('image_path', 'is', null)
+      .not('name', 'is', null)
       .order('created_at', { ascending: false });
 
     if (error) {

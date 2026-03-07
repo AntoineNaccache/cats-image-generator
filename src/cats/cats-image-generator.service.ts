@@ -1,38 +1,40 @@
 import { Mistral } from '@mistralai/mistralai';
-import { AgentConfig } from '../../config/config';
+import { FruitCatAgentConfig, RenaissanceCatAgentConfig, RenaissancePainting } from '../../config/config';
 import { type ToolFileChunk, type MessageOutputEntry } from "@mistralai/mistralai/models/components/index.js";
-import type { Agent } from '@mistralai/mistralai/models/components/index.js';
 import { Injectable } from '@nestjs/common';
 import { SupabaseService } from '../supabase/supabase.service';
+import { fetchRandomRenaissancePainting } from './met-museum';
 
 const BUCKET = 'cat-images';
 
+type AgentConfig = FruitCatAgentConfig | RenaissanceCatAgentConfig;
+
 @Injectable()
 export class CatsImagesGenerator {
-  agent_config = new AgentConfig();
+  fruit_config = new FruitCatAgentConfig();
+  renaissance_config = new RenaissanceCatAgentConfig();
   client = new Mistral({ apiKey: process.env.MISTRAL_API_KEY });
-  agent?: Agent;
   filename?: string;
 
   constructor(private supabaseService: SupabaseService) {}
 
-  async create_agent(cat?: { name: string; age: number; breed: string }) {
-    this.agent = await this.client.beta.agents.create({
-      model: this.agent_config.model,
-      name: this.agent_config.agent_name,
-      description: this.agent_config.description,
-      instructions: this.agent_config.generate_agent_system_prompt(cat),
-      tools: this.agent_config.tools,
+  private async generateAndUpload(
+    agentConfig: AgentConfig,
+    instructions: string,
+    storagePath: string,
+    inputs: any,
+  ): Promise<{ buffer: Buffer; publicUrl: string }> {
+    const agent = await this.client.beta.agents.create({
+      model: agentConfig.model,
+      name: agentConfig.agent_name,
+      description: agentConfig.description,
+      instructions,
+      tools: agentConfig.tools,
     });
-  }
-
-  async generate_image(cat?: { name: string; age: number; breed: string }): Promise<Buffer> {
-    await this.create_agent(cat);
-    if (!this.agent) throw new Error('Failed to create agent');
 
     const conversation = await this.client.beta.conversations.start({
-      agentId: this.agent.id,
-      inputs: 'Generate the image according to your system prompt.',
+      agentId: agent.id,
+      inputs,
     });
 
     const messageOutput = conversation.outputs.find(
@@ -54,8 +56,6 @@ export class CatsImagesGenerator {
       }
       const buffer = Buffer.concat(chunks);
 
-      // Upload to Supabase Storage
-      const storagePath = `${this.agent_config.chosen_fruit}_${Date.now()}.png`;
       const { error } = await this.supabaseService
         .getClient()
         .storage
@@ -71,9 +71,28 @@ export class CatsImagesGenerator {
         .getPublicUrl(storagePath);
 
       this.filename = data.publicUrl;
-      return buffer;
+      return { buffer, publicUrl: data.publicUrl };
     }
 
     throw new Error('No image in response');
+  }
+
+  async generate_image(cat?: { name: string; age: number; breed: string }): Promise<{ buffer: Buffer; publicUrl: string }> {
+    const instructions = this.fruit_config.generateSystemPrompt(cat);
+    const storagePath = `${this.fruit_config.chosen_fruit}_${Date.now()}.png`;
+    return this.generateAndUpload(this.fruit_config, instructions, storagePath, this.fruit_config.userMessage);
+  }
+
+  async generate_renaissance_portrait(): Promise<{ buffer: Buffer; publicUrl: string; breed: string; age: number; painting: RenaissancePainting }> {
+    const painting = await fetchRandomRenaissancePainting();
+    const breed = this.renaissance_config.randomBreed();
+    const age = this.renaissance_config.randomAge();
+
+    const instructions = this.renaissance_config.generateSystemPrompt(painting, breed);
+    const inputs = this.renaissance_config.generateUserInput(painting);
+    const storagePath = `renaissance_${Date.now()}.png`;
+
+    const { buffer, publicUrl } = await this.generateAndUpload(this.renaissance_config, instructions, storagePath, inputs);
+    return { buffer, publicUrl, breed, age, painting };
   }
 }
