@@ -1,5 +1,6 @@
 
-import { Controller, Get, Query, Post, Body, Put, Param, Delete,HttpException,HttpStatus,Header,StreamableFile,UsePipes, UseGuards } from '@nestjs/common';
+import { Controller, Get, Query, Post, Body, Put, Param, Delete, HttpException, HttpStatus, Header, StreamableFile, UsePipes, UseGuards, Req } from '@nestjs/common';
+import { Request } from 'express';
 import { Throttle } from '@nestjs/throttler';
 import  { UpdateCatDto, ListAllEntities,CreateCatWithImageDto} from './dto/create-cat.dto';
 import type { CreateCatDto } from './dto/create-cat.dto';
@@ -33,18 +34,32 @@ async create(
   }
 
 @Post('generate')
-@UseGuards(AuthGuard, AdminGuard)
+@UseGuards(AuthGuard)
 @Throttle({ short: { limit: 5, ttl: 60000 } })
 @Header('Content-Type', 'image/png')
 async generateCatImage(
-  @Body() createCatDto:CreateCatDto,
+  @Body() createCatDto: CreateCatDto,
+  @Req() req: Request & { user: { sub: string; role: string } },
 ): Promise<StreamableFile>
 {
+    const { sub: userId, role } = req.user;
+
+    if (role !== 'admin') {
+      const countToday = await this.catsService.countTodayByUser(userId);
+      if (countToday >= 1) {
+        throw new HttpException(
+          'Daily limit reached. You can generate one image per day.',
+          HttpStatus.TOO_MANY_REQUESTS,
+        );
+      }
+    }
+
     const buffer = await this.imageGeneratorService.generate_image(createCatDto);
     const catWithImage = Object.assign(new CreateCatWithImageDto(), {
-    ...createCatDto,
-    image_path: this.imageGeneratorService.filename,
-  });
+      ...createCatDto,
+      image_path: this.imageGeneratorService.filename,
+      user_id: userId,
+    });
     this.catsService.create_with_image(catWithImage);
     return new StreamableFile(buffer);
 }

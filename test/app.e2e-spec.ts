@@ -15,36 +15,42 @@ const TEST_JWT_SECRET = 'test-secret-e2e';
 // ---------------------------------------------------------------------------
 // Supabase mock — chainable query builder that resolves to test data
 // ---------------------------------------------------------------------------
-function buildQueryBuilder() {
+function buildQueryBuilder(countOverride = 0) {
   const qb: any = {};
-  ['select', 'insert', 'update', 'delete', 'eq', 'is', 'not'].forEach((m) => {
+  ['select', 'insert', 'update', 'delete', 'eq', 'is', 'not', 'gte', 'order'].forEach((m) => {
     qb[m] = jest.fn().mockReturnValue(qb);
   });
   qb.single = jest
     .fn()
     .mockResolvedValue({ data: { id: '1', name: 'Whiskers', age: 3, breed: 'Siamese' }, error: null });
   // Makes `await supabase.from(...).select(...)...` resolve (non-.single() chains)
+  // count is returned for countTodayByUser(); data is used by findAll() etc.
   qb.then = (resolve: any, reject: any) =>
     Promise.resolve({
       data: [{ id: '1', name: 'Whiskers', age: 3, breed: 'Siamese', image_path: null }],
       error: null,
+      count: countOverride,
     }).then(resolve, reject);
   return qb;
 }
 
-const mockSupabaseService = {
-  getClient: () => ({
-    from: () => buildQueryBuilder(),
-    storage: {
-      from: () => ({
-        upload: jest.fn().mockResolvedValue({ error: null }),
-        getPublicUrl: jest
-          .fn()
-          .mockReturnValue({ data: { publicUrl: 'http://test.url/img.png' } }),
-      }),
-    },
-  }),
-};
+function buildSupabaseMock(countOverride = 0) {
+  return {
+    getClient: () => ({
+      from: () => buildQueryBuilder(countOverride),
+      storage: {
+        from: () => ({
+          upload: jest.fn().mockResolvedValue({ error: null }),
+          getPublicUrl: jest
+            .fn()
+            .mockReturnValue({ data: { publicUrl: 'http://test.url/img.png' } }),
+        }),
+      },
+    }),
+  };
+}
+
+const mockSupabaseService = buildSupabaseMock(0);
 
 // ---------------------------------------------------------------------------
 // CatsImagesGenerator mock — skip the Mistral API call
@@ -142,12 +148,12 @@ describe('Access Control (e2e)', () => {
         .expect(201);
     });
 
-    it('POST /cats/generate → 403 (admin only)', () => {
+    it('POST /cats/generate → 201 (first generation of the day)', () => {
       return request(app.getHttpServer())
         .post('/cats/generate')
         .set('Authorization', `Bearer ${userToken}`)
         .send({ name: 'Mittens', age: 2, breed: 'Tabby' })
-        .expect(403);
+        .expect(201);
     });
 
     it('GET /auth/profile → 200 and returns user payload', () => {
@@ -163,9 +169,53 @@ describe('Access Control (e2e)', () => {
   });
 
   // -------------------------------------------------------------------------
-  describe('Admin-only routes — admin token', () => {
+  describe('Admin routes — admin token', () => {
     it('POST /cats/generate → 201', () => {
       return request(app.getHttpServer())
+        .post('/cats/generate')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ name: 'Mittens', age: 2, breed: 'Tabby' })
+        .expect(201);
+    });
+  });
+
+  // -------------------------------------------------------------------------
+  describe('Daily limit — regular user', () => {
+    let limitApp: INestApplication;
+
+    beforeAll(async () => {
+      // Supabase mock that reports the user already generated one image today
+      const moduleFixture: TestingModule = await Test.createTestingModule({
+        imports: [AppModule],
+      })
+        .overrideProvider(SupabaseService)
+        .useValue(buildSupabaseMock(1))
+        .overrideProvider(CatsImagesGenerator)
+        .useValue(mockImageGenerator)
+        .overrideGuard(ThrottlerGuard)
+        .useValue({ canActivate: () => true })
+        .compile();
+
+      limitApp = moduleFixture.createNestApplication();
+      limitApp.useGlobalPipes(new ValidationPipe());
+      limitApp.useLogger(false);
+      await limitApp.init();
+    });
+
+    afterAll(async () => {
+      await limitApp.close();
+    });
+
+    it('POST /cats/generate → 429 when user already generated today', () => {
+      return request(limitApp.getHttpServer())
+        .post('/cats/generate')
+        .set('Authorization', `Bearer ${userToken}`)
+        .send({ name: 'Mittens', age: 2, breed: 'Tabby' })
+        .expect(429);
+    });
+
+    it('POST /cats/generate → 201 for admin even when daily count ≥ 1', () => {
+      return request(limitApp.getHttpServer())
         .post('/cats/generate')
         .set('Authorization', `Bearer ${adminToken}`)
         .send({ name: 'Mittens', age: 2, breed: 'Tabby' })

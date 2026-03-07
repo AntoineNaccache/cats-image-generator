@@ -5,6 +5,7 @@ export interface Cat {
   age: number;
   breed: string;
   image_path?: string;
+  user_id?: string;
   created_at: Date;
 }
 

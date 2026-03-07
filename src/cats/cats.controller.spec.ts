@@ -13,7 +13,7 @@ describe('CatsController', () => {
     const module: TestingModule = await Test.createTestingModule({
       controllers: [CatsController],
       providers: [
-        { provide: CatsService, useValue: { findAll: jest.fn(), findAll_processed: jest.fn(), create: jest.fn(), create_with_image: jest.fn() } },
+        { provide: CatsService, useValue: { findAll: jest.fn(), findAll_processed: jest.fn(), create: jest.fn(), create_with_image: jest.fn(), countTodayByUser: jest.fn().mockResolvedValue(0) } },
         { provide: CatsImagesGenerator, useValue: { generate_image: jest.fn(), filename: '' } },
         { provide: JwtService, useValue: { verifyAsync: jest.fn() } },
         { provide: Reflector, useValue: { getAllAndOverride: jest.fn() } },

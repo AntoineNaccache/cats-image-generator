@@ -22,7 +22,7 @@ export class CatsService {
     return data as Cat;
   }
 
-  async create_with_image(cat: Pick<Cat_with_image, 'name' | 'age' | 'breed' | 'image_path'>): Promise<Cat_with_image> {
+  async create_with_image(cat: Pick<Cat_with_image, 'name' | 'age' | 'breed' | 'image_path'> & { user_id: string }): Promise<Cat_with_image> {
     const { data, error } = await this.supabaseService
       .getClient()
       .from('cats')
@@ -35,6 +35,21 @@ export class CatsService {
     }
 
     return data as Cat_with_image;
+  }
+
+  async countTodayByUser(userId: string): Promise<number> {
+    const startOfDay = new Date();
+    startOfDay.setUTCHours(0, 0, 0, 0);
+
+    const { count, error } = await this.supabaseService
+      .getClient()
+      .from('cats')
+      .select('*', { count: 'exact', head: true })
+      .eq('user_id', userId)
+      .gte('created_at', startOfDay.toISOString());
+
+    if (error) throw new Error(`Failed to count cats: ${error.message}`);
+    return count ?? 0;
   }
 
   async findAll(): Promise<Cat[]> {

@@ -16,9 +16,12 @@ export class CreateCatDto {
 
 
 export class CreateCatWithImageDto extends CreateCatDto {
-    
+
   @IsString()
-  image_path:string
+  image_path: string;
+
+  @IsString()
+  user_id: string;
 
 }
 
