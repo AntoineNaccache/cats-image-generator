@@ -45,8 +45,14 @@ export class CatsImagesGenerator {
       throw new Error(`No message.output in conversation. Got: ${conversation.outputs.map(o => o.type).join(', ')}`);
     }
 
-    const fileChunk = messageOutput.content.find(
-      (c): c is ToolFileChunk => typeof c !== 'string' && 'fileId' in (c as object),
+    const content = messageOutput.content;
+
+    if (typeof content === 'string') {
+      throw new Error(`Unexpected string content in message output: "${content.slice(0, 200)}"`);
+    }
+
+    const fileChunk = content.find(
+      (c): c is ToolFileChunk => 'fileId' in (c as object),
     );
 
     if (fileChunk) {
@@ -79,7 +85,7 @@ export class CatsImagesGenerator {
       return { buffer, publicUrl: data.publicUrl };
     }
 
-    const contentTypes = messageOutput.content.map(c => typeof c === 'string' ? 'string' : (c as any).type ?? 'unknown').join(', ');
+    const contentTypes = content.map(c => (c as any).type ?? 'unknown').join(', ');
     throw new Error(`No file chunk in message output. Content types: [${contentTypes}]`);
   }
 
