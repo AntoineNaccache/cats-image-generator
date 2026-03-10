@@ -83,8 +83,13 @@ export class RenaissanceCatAgentConfig {
   generateUserInput(painting: RenaissancePainting): any {
     if (painting.imageUrl) {
       return [
-        { type: 'image_url', imageUrl: { url: painting.imageUrl } },
-        { type: 'text', text: 'Generate a cat portrait inspired by this painting, following your system instructions.' },
+        {
+          role: 'user',
+          content: [
+            { type: 'image_url', imageUrl: { url: painting.imageUrl } },
+            { type: 'text', text: 'Generate a cat portrait inspired by this painting, following your system instructions.' },
+          ],
+        },
       ];
     }
     return 'Generate a Renaissance cat portrait following your system instructions.';
