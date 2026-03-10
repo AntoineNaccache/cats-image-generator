@@ -39,12 +39,17 @@ export class CatsImagesGenerator {
 
     const messageOutput = conversation.outputs.find(
       (entry) => entry.type === 'message.output',
-    ) as MessageOutputEntry;
+    ) as MessageOutputEntry | undefined;
 
-    const chunk = messageOutput.content[1];
+    if (!messageOutput) {
+      throw new Error(`No message.output in conversation. Got: ${conversation.outputs.map(o => o.type).join(', ')}`);
+    }
 
-    if (typeof chunk !== 'string' && 'fileId' in chunk) {
-      const fileChunk = chunk as ToolFileChunk;
+    const fileChunk = messageOutput.content.find(
+      (c): c is ToolFileChunk => typeof c !== 'string' && 'fileId' in (c as object),
+    );
+
+    if (fileChunk) {
       const fileStream = await this.client.files.download({ fileId: fileChunk.fileId });
 
       const reader = fileStream.getReader();
@@ -74,7 +79,8 @@ export class CatsImagesGenerator {
       return { buffer, publicUrl: data.publicUrl };
     }
 
-    throw new Error('No image in response');
+    const contentTypes = messageOutput.content.map(c => typeof c === 'string' ? 'string' : (c as any).type ?? 'unknown').join(', ');
+    throw new Error(`No file chunk in message output. Content types: [${contentTypes}]`);
   }
 
   async generate_image(cat?: { name: string; age: number; breed: string }): Promise<{ buffer: Buffer; publicUrl: string }> {
