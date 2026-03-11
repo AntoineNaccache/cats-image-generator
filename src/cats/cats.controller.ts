@@ -58,18 +58,22 @@ export class CatsController {
       }
     }
 
-    const { publicUrl, breed, age, painting } = await this.imageGeneratorService.generate_renaissance_portrait();
-    const cat = await this.catsService.create_with_image({
-      name: null,
-      age,
-      breed,
-      image_path: publicUrl,
-      user_id: userId,
-      painting_title: painting.title,
-      painting_artist: painting.artist,
-    });
-
-    return { catId: cat.id, imageUrl: publicUrl, breed, age };
+    try {
+      const { publicUrl, breed, age, painting } = await this.imageGeneratorService.generate_renaissance_portrait();
+      const cat = await this.catsService.create_with_image({
+        name: null,
+        age,
+        breed,
+        image_path: publicUrl,
+        user_id: userId,
+        painting_title: painting.title,
+        painting_artist: painting.artist,
+      });
+      return { catId: cat.id, imageUrl: publicUrl, breed, age };
+    } catch (e: unknown) {
+      const message = e instanceof Error ? e.message : String(e);
+      throw new HttpException({ error: message }, HttpStatus.INTERNAL_SERVER_ERROR);
+    }
   }
 
   // -----------------------------------------------------------------------

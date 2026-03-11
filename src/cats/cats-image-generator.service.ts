@@ -1,6 +1,6 @@
 import { Mistral } from '@mistralai/mistralai';
 import { FruitCatAgentConfig, RenaissanceCatAgentConfig, RenaissancePainting } from '../../config/config';
-import { type ToolFileChunk, type MessageOutputEntry } from "@mistralai/mistralai/models/components/index.js";
+import { type ToolFileChunk, type ImageURLChunk, type MessageOutputEntry } from "@mistralai/mistralai/models/components/index.js";
 import { Injectable } from '@nestjs/common';
 import { SupabaseService } from '../supabase/supabase.service';
 import { fetchRandomRenaissancePainting } from './met-museum';
@@ -85,8 +85,40 @@ export class CatsImagesGenerator {
       return { buffer, publicUrl: data.publicUrl };
     }
 
+    // Fallback: image returned as a URL chunk instead of a downloadable file
+    const imageUrlChunk = content.find(
+      (c): c is ImageURLChunk => 'imageUrl' in (c as object),
+    );
+
+    if (imageUrlChunk) {
+      const url = typeof imageUrlChunk.imageUrl === 'string'
+        ? imageUrlChunk.imageUrl
+        : imageUrlChunk.imageUrl.url;
+
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`Failed to fetch image from URL: ${res.status}`);
+      const buffer = Buffer.from(await res.arrayBuffer());
+
+      const { error } = await this.supabaseService
+        .getClient()
+        .storage
+        .from(BUCKET)
+        .upload(storagePath, buffer, { contentType: 'image/png' });
+
+      if (error) throw new Error(`Failed to upload image: ${error.message}`);
+
+      const { data } = this.supabaseService
+        .getClient()
+        .storage
+        .from(BUCKET)
+        .getPublicUrl(storagePath);
+
+      this.filename = data.publicUrl;
+      return { buffer, publicUrl: data.publicUrl };
+    }
+
     const contentTypes = content.map(c => (c as any).type ?? 'unknown').join(', ');
-    throw new Error(`No file chunk in message output. Content types: [${contentTypes}]`);
+    throw new Error(`No image in message output. Content types: [${contentTypes}]`);
   }
 
   async generate_image(cat?: { name: string; age: number; breed: string }): Promise<{ buffer: Buffer; publicUrl: string }> {
