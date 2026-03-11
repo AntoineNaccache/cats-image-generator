@@ -60,8 +60,9 @@ export class CatsController {
 
     try {
       const { publicUrl, breed, age, painting } = await this.imageGeneratorService.generate_renaissance_portrait();
+      const autoName = this.imageGeneratorService.renaissance_config.generateAutoName(painting.artist);
       const cat = await this.catsService.create_with_image({
-        name: null,
+        name: autoName,
         age,
         breed,
         image_path: publicUrl,
