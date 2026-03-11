@@ -53,7 +53,7 @@ export class FruitCatAgentConfig {
 // Renaissance cat agent
 // ---------------------------------------------------------------------------
 export class RenaissanceCatAgentConfig {
-  readonly model = 'pixtral-large-latest';
+  readonly model = 'mistral-medium-2505';
   readonly agent_name = 'renaissance-portraitist';
   readonly description = 'An agent that generates Renaissance oil painting portraits of cats';
   readonly tools = [{ type: 'image_generation' as const }];
@@ -80,18 +80,4 @@ export class RenaissanceCatAgentConfig {
     return `You are a Renaissance master painter. Generate a formal oil-painted portrait of a ${breed} cat as the subject of a Renaissance masterpiece, inspired by the style, composition, and atmosphere of "${painting.title}" by ${painting.artist} (${painting.date}). The cat should be posed formally as a Renaissance portrait subject with rich textures, dramatic chiaroscuro lighting, warm earthy tones, and period-appropriate background details such as drapery, columns, or a distant landscape. The result should look like a genuine Renaissance painting where the subject happens to be a cat.`;
   }
 
-  generateUserInput(painting: RenaissancePainting): any {
-    if (painting.imageUrl) {
-      return [
-        {
-          role: 'user',
-          content: [
-            { type: 'image_url', imageUrl: { url: painting.imageUrl } },
-            { type: 'text', text: 'Generate a cat portrait inspired by this painting, following your system instructions.' },
-          ],
-        },
-      ];
-    }
-    return 'Generate a Renaissance cat portrait following your system instructions.';
-  }
 }

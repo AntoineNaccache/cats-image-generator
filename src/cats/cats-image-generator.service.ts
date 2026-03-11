@@ -127,16 +127,44 @@ export class CatsImagesGenerator {
     return this.generateAndUpload(this.fruit_config, instructions, storagePath, this.fruit_config.userMessage);
   }
 
+  private async describePainting(imageUrl: string): Promise<string> {
+    const response = await this.client.chat.complete({
+      model: 'pixtral-large-latest',
+      messages: [
+        {
+          role: 'user',
+          content: [
+            { type: 'image_url', imageUrl: { url: imageUrl } },
+            { type: 'text', text: 'Describe this Renaissance painting in detail: its style, color palette, lighting, composition, mood, and atmosphere. Focus on visual elements that would help recreate the same aesthetic in a new painting.' },
+          ],
+        },
+      ],
+    });
+    const content = response.choices?.[0]?.message?.content;
+    return typeof content === 'string' ? content : '';
+  }
+
   async generate_renaissance_portrait(): Promise<{ buffer: Buffer; publicUrl: string; breed: string; age: number; painting: RenaissancePainting }> {
     const painting = await fetchRandomRenaissancePainting();
     const breed = this.renaissance_config.randomBreed();
     const age = this.renaissance_config.randomAge();
 
-    const instructions = this.renaissance_config.generateSystemPrompt(painting, breed);
-    const inputs = this.renaissance_config.generateUserInput(painting);
-    const storagePath = `renaissance_${Date.now()}.png`;
+    let instructions = this.renaissance_config.generateSystemPrompt(painting, breed);
 
-    const { buffer, publicUrl } = await this.generateAndUpload(this.renaissance_config, instructions, storagePath, inputs);
+    if (painting.imageUrl) {
+      const visualDescription = await this.describePainting(painting.imageUrl);
+      if (visualDescription) {
+        instructions += `\n\nVisual analysis of the source painting:\n${visualDescription}`;
+      }
+    }
+
+    const storagePath = `renaissance_${Date.now()}.png`;
+    const { buffer, publicUrl } = await this.generateAndUpload(
+      this.renaissance_config,
+      instructions,
+      storagePath,
+      'Generate a Renaissance cat portrait following your system instructions.',
+    );
     return { buffer, publicUrl, breed, age, painting };
   }
 }
