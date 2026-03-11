@@ -53,7 +53,7 @@ export class FruitCatAgentConfig {
 // Renaissance cat agent
 // ---------------------------------------------------------------------------
 export class RenaissanceCatAgentConfig {
-  readonly model = 'mistral-medium-2505';
+  readonly model = 'pixtral-large';
   readonly agent_name = 'renaissance-portraitist';
   readonly description = 'An agent that generates Renaissance oil painting portraits of cats';
   readonly tools = [{ type: 'image_generation' as const }];
