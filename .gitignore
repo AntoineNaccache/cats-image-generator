@@ -62,3 +62,6 @@ generated_images/*
 
 .vercel
 .env*.local
+
+# Claude Code
+.claude
