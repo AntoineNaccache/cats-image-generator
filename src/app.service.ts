@@ -7,7 +7,7 @@ export class AppService {
 
   async getHealth() {
     const checks = {
-      jwt_secret: !!process.env.JWT_SECRET,
+      supabase_jwt_secret: !!process.env.SUPABASE_JWT_SECRET,
       mistral_api_key: !!process.env.MISTRAL_API_KEY,
       supabase: false,
     };

@@ -22,7 +22,15 @@ export class CatsService {
     return data as Cat;
   }
 
-  async create_with_image(cat: Pick<Cat_with_image, 'name' | 'age' | 'breed' | 'image_path'>): Promise<Cat_with_image> {
+  async create_with_image(cat: {
+    name?: string | null;
+    age: number;
+    breed: string;
+    image_path: string;
+    user_id: string;
+    painting_title?: string | null;
+    painting_artist?: string | null;
+  }): Promise<Cat> {
     const { data, error } = await this.supabaseService
       .getClient()
       .from('cats')
@@ -34,7 +42,50 @@ export class CatsService {
       throw new Error(`Failed to create cat with image: ${error?.message}`);
     }
 
-    return data as Cat_with_image;
+    return data as Cat;
+  }
+
+  async findOne(id: string): Promise<Cat | null> {
+    const { data, error } = await this.supabaseService
+      .getClient()
+      .from('cats')
+      .select('*')
+      .eq('id', id)
+      .single();
+
+    if (error) return null;
+    return data as Cat;
+  }
+
+  async updateName(id: string, name: string): Promise<Cat> {
+    const { data, error } = await this.supabaseService
+      .getClient()
+      .from('cats')
+      .update({ name })
+      .eq('id', id)
+      .select()
+      .single();
+
+    if (error || !data) {
+      throw new Error(`Failed to update cat name: ${error?.message}`);
+    }
+
+    return data as Cat;
+  }
+
+  async countTodayByUser(userId: string): Promise<number> {
+    const startOfDay = new Date();
+    startOfDay.setUTCHours(0, 0, 0, 0);
+
+    const { count, error } = await this.supabaseService
+      .getClient()
+      .from('cats')
+      .select('*', { count: 'exact', head: true })
+      .eq('user_id', userId)
+      .gte('created_at', startOfDay.toISOString());
+
+    if (error) throw new Error(`Failed to count cats: ${error.message}`);
+    return count ?? 0;
   }
 
   async findAll(): Promise<Cat[]> {
@@ -42,7 +93,9 @@ export class CatsService {
       .getClient()
       .from('cats')
       .select('*')
-      .is('image_path', null);
+      .not('image_path', 'is', null)
+      .not('name', 'is', null)
+      .order('created_at', { ascending: false });
 
     if (error) {
       throw new Error(`Failed to fetch cats: ${error.message}`);

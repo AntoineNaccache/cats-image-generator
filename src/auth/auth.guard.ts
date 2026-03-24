@@ -5,16 +5,25 @@ import {
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
-import { JwtService } from '@nestjs/jwt';
 import { Request } from 'express';
 import { Reflector } from '@nestjs/core';
 import { IS_PUBLIC_KEY } from '../common/decorators/public.decorators';
 
+let jwks: any;
 
+async function getJWKS() {
+  if (!jwks) {
+    const { createRemoteJWKSet } = await import('jose');
+    jwks = createRemoteJWKSet(
+      new URL('https://wuvheuhypnxubtptnrcs.supabase.co/auth/v1/.well-known/jwks.json'),
+    );
+  }
+  return jwks;
+}
 
 @Injectable()
 export class AuthGuard implements CanActivate {
-  constructor(private jwtService: JwtService, private reflector: Reflector) {}
+  constructor(private reflector: Reflector) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const isPublic = this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, [
@@ -22,7 +31,6 @@ export class AuthGuard implements CanActivate {
       context.getClass(),
     ]);
     if (isPublic) {
-      // 💡 See this condition
       return true;
     }
 
@@ -32,12 +40,14 @@ export class AuthGuard implements CanActivate {
       throw new UnauthorizedException();
     }
     try {
-      // 💡 Here the JWT secret key that's used for verifying the payload 
-      // is the key that was passsed in the JwtModule
-      const payload = await this.jwtService.verifyAsync(token);
-      // 💡 We're assigning the payload to the request object here
-      // so that we can access it in our route handlers
-      request['user'] = payload;
+      const { jwtVerify } = await import('jose');
+      const JWKS = await getJWKS();
+      const { payload } = await jwtVerify(token, JWKS);
+      request['user'] = {
+        sub: payload.sub,
+        email: payload['email'],
+        role: (payload['app_metadata'] as any)?.role ?? 'user',
+      };
     } catch {
       throw new UnauthorizedException();
     }

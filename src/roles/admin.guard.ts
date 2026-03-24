@@ -1,5 +1,4 @@
 import { Injectable, CanActivate, ExecutionContext, ForbiddenException } from '@nestjs/common';
-import { UserRole } from './user-role.enum';
 
 @Injectable()
 export class AdminGuard implements CanActivate {
@@ -11,7 +10,7 @@ export class AdminGuard implements CanActivate {
       throw new ForbiddenException('No user found');
     }
 
-    if (user.role !== UserRole.ADMIN) {
+    if (user.role !== 'admin') {
       throw new ForbiddenException('Only admins can perform this action');
     }
 
