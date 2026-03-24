@@ -8,11 +8,18 @@ import {
 import { Request } from 'express';
 import { Reflector } from '@nestjs/core';
 import { IS_PUBLIC_KEY } from '../common/decorators/public.decorators';
-import { createRemoteJWKSet, jwtVerify } from 'jose';
 
-const JWKS = createRemoteJWKSet(
-  new URL('https://wuvheuhypnxubtptnrcs.supabase.co/auth/v1/.well-known/jwks.json'),
-);
+let jwks: any;
+
+async function getJWKS() {
+  if (!jwks) {
+    const { createRemoteJWKSet } = await import('jose');
+    jwks = createRemoteJWKSet(
+      new URL('https://wuvheuhypnxubtptnrcs.supabase.co/auth/v1/.well-known/jwks.json'),
+    );
+  }
+  return jwks;
+}
 
 @Injectable()
 export class AuthGuard implements CanActivate {
@@ -33,6 +40,8 @@ export class AuthGuard implements CanActivate {
       throw new UnauthorizedException();
     }
     try {
+      const { jwtVerify } = await import('jose');
+      const JWKS = await getJWKS();
       const { payload } = await jwtVerify(token, JWKS);
       request['user'] = {
         sub: payload.sub,
