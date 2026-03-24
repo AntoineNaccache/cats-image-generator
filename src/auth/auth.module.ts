@@ -11,12 +11,7 @@ import { AuthGuard } from './auth.guard';
 @Module({
   imports: [
     UsersModule,
-    JwtModule.registerAsync({
-      global: true,
-      useFactory: () => ({
-        secret: process.env.SUPABASE_JWT_SECRET,
-      }),
-    }),
+    JwtModule.register({ global: true }),
   ],
   providers: [AuthService, {
     provide: APP_GUARD,

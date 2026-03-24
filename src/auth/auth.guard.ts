@@ -5,16 +5,18 @@ import {
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
-import { JwtService } from '@nestjs/jwt';
 import { Request } from 'express';
 import { Reflector } from '@nestjs/core';
 import { IS_PUBLIC_KEY } from '../common/decorators/public.decorators';
+import { createRemoteJWKSet, jwtVerify } from 'jose';
 
-
+const JWKS = createRemoteJWKSet(
+  new URL('https://wuvheuhypnxubtptnrcs.supabase.co/auth/v1/.well-known/jwks.json'),
+);
 
 @Injectable()
 export class AuthGuard implements CanActivate {
-  constructor(private jwtService: JwtService, private reflector: Reflector) {}
+  constructor(private reflector: Reflector) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const isPublic = this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, [
@@ -22,7 +24,6 @@ export class AuthGuard implements CanActivate {
       context.getClass(),
     ]);
     if (isPublic) {
-      // 💡 See this condition
       return true;
     }
 
@@ -32,11 +33,11 @@ export class AuthGuard implements CanActivate {
       throw new UnauthorizedException();
     }
     try {
-      const payload = await this.jwtService.verifyAsync(token);
+      const { payload } = await jwtVerify(token, JWKS);
       request['user'] = {
         sub: payload.sub,
-        email: payload.email,
-        role: payload.app_metadata?.role ?? 'user',
+        email: payload['email'],
+        role: (payload['app_metadata'] as any)?.role ?? 'user',
       };
     } catch {
       throw new UnauthorizedException();
