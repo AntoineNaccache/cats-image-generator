@@ -1,29 +1,23 @@
 import { UnauthorizedException } from '@nestjs/common';
 import { ExecutionContext } from '@nestjs/common';
-import { JwtService } from '@nestjs/jwt';
 import { Reflector } from '@nestjs/core';
 import { AuthGuard } from './auth.guard';
 
-function createContext(headers: Record<string, string>, isPublic = false): ExecutionContext {
-  const reflector = { getAllAndOverride: jest.fn().mockReturnValue(isPublic) } as any;
-  const ctx = {
-    getHandler: jest.fn(),
-    getClass: jest.fn(),
-    switchToHttp: () => ({ getRequest: () => ({ headers }) }),
-    _reflector: reflector,
-  } as any;
-  return ctx;
-}
+jest.mock('jose', () => ({
+  jwtVerify: jest.fn(),
+  createRemoteJWKSet: jest.fn().mockReturnValue('mock-jwks'),
+}));
 
 describe('AuthGuard', () => {
   let guard: AuthGuard;
-  let jwtService: jest.Mocked<JwtService>;
   let reflector: jest.Mocked<Reflector>;
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  const jose = jest.requireMock('jose') as { jwtVerify: jest.Mock; createRemoteJWKSet: jest.Mock };
 
   beforeEach(() => {
-    jwtService = { verifyAsync: jest.fn() } as any;
     reflector = { getAllAndOverride: jest.fn() } as any;
-    guard = new AuthGuard(jwtService, reflector);
+    guard = new AuthGuard(reflector);
+    jose.jwtVerify.mockReset();
   });
 
   it('should allow @Public() routes without any token', async () => {
@@ -34,7 +28,7 @@ describe('AuthGuard', () => {
       switchToHttp: () => ({ getRequest: () => ({ headers: {} }) }),
     } as any;
     expect(await guard.canActivate(ctx)).toBe(true);
-    expect(jwtService.verifyAsync).not.toHaveBeenCalled();
+    expect(jose.jwtVerify).not.toHaveBeenCalled();
   });
 
   it('should throw 401 when no Authorization header is present', async () => {
@@ -61,7 +55,7 @@ describe('AuthGuard', () => {
 
   it('should throw 401 when JWT verification fails', async () => {
     reflector.getAllAndOverride.mockReturnValue(false);
-    jwtService.verifyAsync.mockRejectedValue(new Error('invalid signature'));
+    jose.jwtVerify.mockRejectedValue(new Error('invalid signature'));
     const ctx: ExecutionContext = {
       getHandler: jest.fn(),
       getClass: jest.fn(),
@@ -72,10 +66,14 @@ describe('AuthGuard', () => {
     await expect(guard.canActivate(ctx)).rejects.toThrow(UnauthorizedException);
   });
 
-  it('should allow access and attach the JWT payload to request.user', async () => {
+  it('should allow access and attach decoded user to request.user', async () => {
     reflector.getAllAndOverride.mockReturnValue(false);
-    const payload = { sub: 'user-id', username: 'alice', role: 'user' };
-    jwtService.verifyAsync.mockResolvedValue(payload);
+    const josePayload = {
+      sub: 'user-id',
+      email: 'alice@example.com',
+      app_metadata: { role: 'user' },
+    };
+    jose.jwtVerify.mockResolvedValue({ payload: josePayload });
     const req: any = { headers: { authorization: 'Bearer valid-token' } };
     const ctx: ExecutionContext = {
       getHandler: jest.fn(),
@@ -83,6 +81,6 @@ describe('AuthGuard', () => {
       switchToHttp: () => ({ getRequest: () => req }),
     } as any;
     expect(await guard.canActivate(ctx)).toBe(true);
-    expect(req.user).toEqual(payload);
+    expect(req.user).toEqual({ sub: 'user-id', email: 'alice@example.com', role: 'user' });
   });
 });
