@@ -1,6 +1,19 @@
 // Set env before AppModule is imported so JwtModule picks up the secret
 process.env.JWT_SECRET = 'test-secret-e2e';
 
+// Mock jose so the AuthGuard verifies our HS256 test tokens instead of hitting Supabase JWKS
+jest.mock('jose', () => {
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  const jwtLib = require('jsonwebtoken');
+  return {
+    createRemoteJWKSet: () => 'mock-jwks',
+    jwtVerify: async (token: string) => {
+      const payload = jwtLib.verify(token, 'test-secret-e2e');
+      return { payload };
+    },
+  };
+});
+
 import { Test, TestingModule } from '@nestjs/testing';
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import request from 'supertest';
@@ -73,7 +86,7 @@ const mockImageGenerator = {
 // ---------------------------------------------------------------------------
 function makeToken(role: 'user' | 'admin') {
   return jwt.sign(
-    { sub: 'test-id', username: `test-${role}`, role },
+    { sub: 'test-id', email: `test-${role}@example.com`, app_metadata: { role } },
     TEST_JWT_SECRET,
     { expiresIn: '1h' },
   );
@@ -208,7 +221,7 @@ describe('Access Control (e2e)', () => {
         .expect(200)
         .expect((res) => {
           expect(res.body.role).toBe('user');
-          expect(res.body.username).toBe('test-user');
+          expect(res.body.sub).toBe('test-id');
         });
     });
   });

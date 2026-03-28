@@ -9,6 +9,7 @@ export interface Cat {
   painting_title?: string | null;
   painting_artist?: string | null;
   created_at: Date;
+  likes_count?: number;
 }
 
 export interface Cat_with_image extends Cat {

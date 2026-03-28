@@ -47,6 +47,12 @@ export class FruitCatAgentConfig {
     }
     return `Your role is to generate cute fruit themed cat images. Generate an image of a cat dressed as ${fruit}`;
   }
+
+  generateAutoName(): string {
+    const name = this.randomElement(CUTE_CAT_NAMES);
+    const fruit = this.#chosen_fruit;
+    return fruit ? `${name} the ${fruit.charAt(0).toUpperCase() + fruit.slice(1)}` : name;
+  }
 }
 
 // ---------------------------------------------------------------------------

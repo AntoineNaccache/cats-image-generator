@@ -101,7 +101,64 @@ export class CatsService {
       throw new Error(`Failed to fetch cats: ${error.message}`);
     }
 
-    return (data ?? []) as Cat[];
+    const cats = (data ?? []) as Cat[];
+
+    const { data: likes } = await this.supabaseService
+      .getClient()
+      .from('cat_likes')
+      .select('cat_id');
+
+    const likesMap: Record<string, number> = {};
+    for (const row of likes ?? []) {
+      likesMap[row.cat_id] = (likesMap[row.cat_id] ?? 0) + 1;
+    }
+
+    return cats.map(cat => ({ ...cat, likes_count: likesMap[cat.id] ?? 0 }));
+  }
+
+  async toggleLike(catId: string, userId: string): Promise<{ liked: boolean; likes_count: number }> {
+    const { data: existing } = await this.supabaseService
+      .getClient()
+      .from('cat_likes')
+      .select('id')
+      .eq('cat_id', catId)
+      .eq('user_id', userId)
+      .maybeSingle();
+
+    let liked: boolean;
+    if (existing) {
+      await this.supabaseService
+        .getClient()
+        .from('cat_likes')
+        .delete()
+        .eq('cat_id', catId)
+        .eq('user_id', userId);
+      liked = false;
+    } else {
+      await this.supabaseService
+        .getClient()
+        .from('cat_likes')
+        .insert({ cat_id: catId, user_id: userId });
+      liked = true;
+    }
+
+    const { count } = await this.supabaseService
+      .getClient()
+      .from('cat_likes')
+      .select('*', { count: 'exact', head: true })
+      .eq('cat_id', catId);
+
+    return { liked, likes_count: count ?? 0 };
+  }
+
+  async getLikedCatIds(userId: string): Promise<string[]> {
+    const { data } = await this.supabaseService
+      .getClient()
+      .from('cat_likes')
+      .select('cat_id')
+      .eq('user_id', userId);
+
+    return (data ?? []).map((row: { cat_id: string }) => row.cat_id);
   }
 
   async findAll_processed(): Promise<Cat_with_image[]> {

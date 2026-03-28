@@ -3,12 +3,11 @@ import {
   Controller, Get, Post, Patch, Put, Delete,
   Body, Param, Req,
   HttpException, HttpStatus,
-  Header, StreamableFile,
   UseGuards, ValidationPipe,
 } from '@nestjs/common';
 import { Request } from 'express';
 import { Throttle } from '@nestjs/throttler';
-import { CreateCatDto, CreateCatWithImageDto, UpdateCatDto, UpdateCatNameDto } from './dto/create-cat.dto';
+import { CreateCatDto, UpdateCatDto, UpdateCatNameDto } from './dto/create-cat.dto';
 import { CatsService } from './cats.service';
 import { Cat } from './interfaces/cat.interface';
 import { CatsImagesGenerator } from './cats-image-generator.service';
@@ -34,6 +33,17 @@ export class CatsController {
   @Get('processed')
   async findAll_processed(): Promise<Cat[]> {
     return this.catsService.findAll_processed();
+  }
+
+  // -----------------------------------------------------------------------
+  // Get cat IDs liked by the current user
+  // -----------------------------------------------------------------------
+  @Get('my-likes')
+  @UseGuards(AuthGuard)
+  async getMyLikes(
+    @Req() req: Request & { user: { sub: string } },
+  ): Promise<string[]> {
+    return this.catsService.getLikedCatIds(req.user.sub);
   }
 
   // -----------------------------------------------------------------------
@@ -98,25 +108,45 @@ export class CatsController {
   }
 
   // -----------------------------------------------------------------------
-  // Fruit cat generation — admin only, additional feature
+  // Fruit cat generation — any authenticated user, fully random cat info
   // -----------------------------------------------------------------------
   @Post('generate/fruit')
-  @UseGuards(AuthGuard, AdminGuard)
+  @UseGuards(AuthGuard)
   @Throttle({ short: { limit: 5, ttl: 60000 } })
-  @Header('Content-Type', 'image/png')
   async generateFruitCat(
-    @Body(new ValidationPipe()) createCatDto: CreateCatDto,
     @Req() req: Request & { user: { sub: string; role: string } },
-  ): Promise<StreamableFile> {
-    const { buffer } = await this.imageGeneratorService.generate_image(createCatDto);
-    await this.catsService.create_with_image({
-      name: createCatDto.name,
-      age: createCatDto.age,
-      breed: createCatDto.breed,
-      image_path: this.imageGeneratorService.filename!,
-      user_id: req.user.sub,
-    });
-    return new StreamableFile(buffer);
+  ) {
+    try {
+      const breed = this.imageGeneratorService.renaissance_config.randomBreed();
+      const age = this.imageGeneratorService.renaissance_config.randomAge();
+      const { publicUrl } = await this.imageGeneratorService.generate_image();
+      const name = this.imageGeneratorService.fruit_config.generateAutoName();
+      const cat = await this.catsService.create_with_image({
+        name,
+        age,
+        breed,
+        image_path: publicUrl,
+        user_id: req.user.sub,
+      });
+      return { catId: cat.id, imageUrl: publicUrl, name, breed, age };
+    } catch (e: unknown) {
+      const message = e instanceof Error ? e.message : String(e);
+      throw new HttpException({ error: message }, HttpStatus.INTERNAL_SERVER_ERROR);
+    }
+  }
+
+  // -----------------------------------------------------------------------
+  // Toggle like on a cat (authenticated users)
+  // -----------------------------------------------------------------------
+  @Post(':id/like')
+  @UseGuards(AuthGuard)
+  async toggleLike(
+    @Param('id') id: string,
+    @Req() req: Request & { user: { sub: string } },
+  ): Promise<{ liked: boolean; likes_count: number }> {
+    const cat = await this.catsService.findOne(id);
+    if (!cat) throw new HttpException('Cat not found', HttpStatus.NOT_FOUND);
+    return this.catsService.toggleLike(id, req.user.sub);
   }
 
   // -----------------------------------------------------------------------
